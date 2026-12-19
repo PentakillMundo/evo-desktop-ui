@@ -6,7 +6,16 @@ Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch 
 
 ## Screenshots
 
-![Evo Desktop UI with quick-launch icons at the top left, a bottom Nav Bar, and a window switcher and status display at the bottom right](assets/desktop-ui.png)
+![Evo Desktop UI with the purple motherboard theme, Evo CPU emblem, bottom Nav Bar, and window switcher](assets/evo-purple-logo.png)
+
+| Purple theme | RGB theme |
+| --- | --- |
+| ![Purple lighting and the idle Evo character](assets/evo-purple-idle.png) | ![RGB lighting and the idle Evo character](assets/evo-rgb-idle.png) |
+| ![Purple Silent Work preview](assets/evo-purple-work.png) | ![RGB desktop with Power and Settings visible](assets/evo-rgb-controls.png) |
+
+| RGB Silent Work | RGB Speaking | Circuit Brain |
+| --- | --- | --- |
+| ![RGB Silent Work preview with the Evo emblem](assets/evo-rgb-work.png) | ![RGB Speaking preview with Circuit Heart](assets/evo-rgb-voice.png) | ![RGB Silent Work preview with Circuit Brain](assets/evo-rgb-circuit-brain.png) |
 
 | App navigation | System controls |
 | --- | --- |
