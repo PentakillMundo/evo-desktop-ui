@@ -6,6 +6,10 @@ Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch 
 
 [**Update history**](UPDATES.md) · [GitHub releases](https://github.com/PentakillMundo/evo-desktop-ui/releases)
 
+## Full video preview
+
+[Watch the full Evo Desktop UI preview on YouTube](https://youtu.be/VZJ5q9l2A6E)
+
 ## Screenshots
 
 ![Evo Desktop UI with the purple motherboard theme, Evo CPU emblem, bottom Nav Bar, and window switcher](assets/evo-purple-logo.png)

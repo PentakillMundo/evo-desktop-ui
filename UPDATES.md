@@ -8,6 +8,8 @@ For each user-facing change, add an entry under **Unreleased** in the same commi
 
 ### Documentation
 
+- Added the [full Evo Desktop UI video preview](https://youtu.be/VZJ5q9l2A6E) above the screenshot gallery in the README.
+
 - Added a dedicated **Update history** link near the top of the README. This file now separates changes in progress from published releases and keeps the notes for every version in one place.
 
 
