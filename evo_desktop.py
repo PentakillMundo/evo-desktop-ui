@@ -310,38 +310,39 @@ class QuickLaunchButton(QToolButton):
         menu.exec(event.globalPos())
 
 
-class SwitcherGrip(QLabel):
-    def __init__(self, desktop):
+class PanelGrip(QLabel):
+    def __init__(self, desktop, kind):
         super().__init__("⠿")
         self.desktop = desktop
+        self.kind = kind
         self.offset = None
         self.dragging = False
         self.update_lock()
 
     def update_lock(self):
-        locked = self.desktop.switcher_locked
+        locked = getattr(self.desktop, self.kind + "_locked")
         self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)
-        self.setToolTip("Window switcher is locked" if locked else "Drag the window switcher")
+        label = self.desktop.panel_label(self.kind)
+        self.setToolTip(f"{label} is locked" if locked else f"Drag {label.lower()}")
 
     def mousePressEvent(self, event):
-        if event.button() == Qt.MouseButton.LeftButton and not self.desktop.switcher_locked:
+        if event.button() == Qt.MouseButton.LeftButton and not getattr(self.desktop, self.kind + "_locked"):
             self.origin = event.globalPosition().toPoint()
-            self.offset = self.origin - self.desktop.panel.mapToGlobal(QPoint())
+            self.offset = self.origin - self.desktop.panel_for(self.kind).mapToGlobal(QPoint())
             event.accept()
 
     def mouseMoveEvent(self, event):
-        if self.offset is None or self.desktop.switcher_locked:
+        if self.offset is None or getattr(self.desktop, self.kind + "_locked"):
             return
         point = event.globalPosition().toPoint()
         if not self.dragging and (point - self.origin).manhattanLength() < QApplication.startDragDistance():
             return
-        source = self.desktop.board.source
-        owner = source.desktop if source is not None else self.desktop
+        owner = self.desktop.panel_owner()
         if not self.dragging:
             self.dragging = True
-            owner.float_switcher(point - self.offset)
+            owner.float_panel(self.kind, point - self.offset)
             self.grabMouse()
-        owner.panel.move(point - self.offset)
+        owner.panel_for(self.kind).move(point - self.offset)
 
     def mouseReleaseEvent(self, event):
         if event.button() != Qt.MouseButton.LeftButton:
@@ -350,8 +351,87 @@ class SwitcherGrip(QLabel):
         if self.dragging:
             self.dragging = False
             self.releaseMouse()
-            source = self.desktop.board.source
-            (source.desktop if source is not None else self.desktop).save_switcher_position()
+            self.desktop.panel_owner().save_panel_position(self.kind)
+
+
+class ThumbnailProperties(ctypes.Structure):
+    _fields_ = [
+        ("flags", wintypes.DWORD), ("destination", wintypes.RECT),
+        ("source", wintypes.RECT), ("opacity", ctypes.c_ubyte),
+        ("visible", wintypes.BOOL), ("client_only", wintypes.BOOL),
+    ]
+
+
+class WindowPreview(QFrame):
+    def __init__(self, parent):
+        super().__init__(parent, Qt.WindowType.ToolTip | Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.thumbnail = ctypes.c_void_p()
+        self.setFixedWidth(308)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(8, 8, 8, 8)
+        self.title = QLabel()
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
+        self.title.setWordWrap(True)
+        layout.addWidget(self.title)
+        self.surface = QWidget()
+        self.surface.setFixedHeight(164)
+        layout.addWidget(self.surface)
+
+    def close_preview(self):
+        if self.thumbnail:
+            ctypes.windll.dwmapi.DwmUnregisterThumbnail(self.thumbnail)
+            self.thumbnail = ctypes.c_void_p()
+        self.hide()
+
+    def show_window(self, button, handle, title, accent):
+        self.close_preview()
+        self.setStyleSheet(
+            f"WindowPreview {{ background: #10151e; border: 1px solid {accent.name()}; }}"
+            "QLabel { color: #f4f6fc; }"
+        )
+        self.title.setText(title)
+        dwm = ctypes.windll.dwmapi
+        dwm.DwmRegisterThumbnail.argtypes = [wintypes.HWND, wintypes.HWND,
+                                             ctypes.POINTER(ctypes.c_void_p)]
+        dwm.DwmQueryThumbnailSourceSize.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.SIZE)]
+        dwm.DwmUpdateThumbnailProperties.argtypes = [ctypes.c_void_p, ctypes.POINTER(ThumbnailProperties)]
+        dwm.DwmUnregisterThumbnail.argtypes = [ctypes.c_void_p]
+        source = wintypes.SIZE()
+        available = (dwm.DwmRegisterThumbnail(int(self.winId()), handle,
+                                               ctypes.byref(self.thumbnail)) == 0
+                     and dwm.DwmQueryThumbnailSourceSize(self.thumbnail, ctypes.byref(source)) == 0
+                     and source.cx > 0 and source.cy > 0)
+        self.surface.setVisible(available)
+        self.adjustSize()
+        self.layout().activate()
+        anchor = button.mapToGlobal(QPoint())
+        screen = QApplication.screenAt(anchor) or button.screen()
+        self.windowHandle().setScreen(screen)
+        area = screen.availableGeometry()
+        x = min(max(anchor.x() + (button.width() - self.width()) // 2, area.left()),
+                max(area.left(), area.right() - self.width() + 1))
+        y = anchor.y() - self.height() - 6
+        if y < area.top():
+            y = min(anchor.y() + button.height() + 6, area.bottom() - self.height() + 1)
+        self.move(x, max(area.top(), y))
+        if available:
+            ratio = self.devicePixelRatioF()
+            rect = self.surface.geometry()
+            scale = min(rect.width() / source.cx, rect.height() / source.cy)
+            width, height = source.cx * scale, source.cy * scale
+            left = rect.x() + (rect.width() - width) / 2
+            top = rect.y() + (rect.height() - height) / 2
+            dest = wintypes.RECT(round(left * ratio), round(top * ratio),
+                                  round((left + width) * ratio), round((top + height) * ratio))
+            props = ThumbnailProperties(0xD, dest, wintypes.RECT(), 255, True, False)
+            if dwm.DwmUpdateThumbnailProperties(self.thumbnail, ctypes.byref(props)) != 0:
+                dwm.DwmUnregisterThumbnail(self.thumbnail)
+                self.thumbnail = ctypes.c_void_p()
+                self.surface.hide()
+                self.adjustSize()
+        self.show()
 
 
 class TileLauncher(QWidget):
@@ -559,6 +639,9 @@ class DesktopUI(QObject):
         self.switcher_position = saved.get("switcher_position")
         self.switcher_locked = saved.get("switcher_locked", False)
         self.switcher_on_top = saved.get("switcher_on_top", False)
+        self.status_position = saved.get("status_position")
+        self.status_locked = saved.get("status_locked", False)
+        self.status_on_top = saved.get("status_on_top", False)
         self.replace_taskbar = saved.get("replace_taskbar", False)
         self.apps = {}
         self.app_names = saved.get("app_names", {})
@@ -597,23 +680,23 @@ class DesktopUI(QObject):
         self.list.hide()
         self.section = None
 
-        self.panel = QFrame(board)
-        self.panel.setObjectName("desktopPanel")
-        self.panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.panel.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
-        self.panel.customContextMenuRequested.connect(self.switcher_menu)
-        rows = QVBoxLayout(self.panel)
-        rows.setContentsMargins(17, 9, 17, 10)
-        rows.setSpacing(2)
+        self.panel = self.make_panel("switcher")
+        self.status_panel = self.make_panel("status")
+        self.switcher_grip = PanelGrip(self, "switcher")
+        self.status_grip = PanelGrip(self, "status")
+        switcher_row = QHBoxLayout(self.panel)
+        switcher_row.setContentsMargins(8, 4, 8, 4)
+        switcher_row.setSpacing(4)
+        switcher_row.addWidget(self.switcher_grip)
         self.tabs = QHBoxLayout()
         self.tabs.setSpacing(2)
         self.tabs.setDirection(QHBoxLayout.Direction.RightToLeft)
-        rows.addLayout(self.tabs)
-        footer = QHBoxLayout()
+        switcher_row.addLayout(self.tabs, 1)
+        footer = QHBoxLayout(self.status_panel)
+        footer.setContentsMargins(8, 4, 8, 4)
         self.clock = QLabel()
         footer.setSpacing(3)
-        self.switcher_grip = SwitcherGrip(self)
-        footer.addWidget(self.switcher_grip)
+        footer.addWidget(self.status_grip)
         footer.addStretch()
         self.audio = QToolButton()
         self.audio.clicked.connect(lambda: os.startfile("ms-settings:sound"))
@@ -630,10 +713,11 @@ class DesktopUI(QObject):
         footer.addWidget(self.tray)
         footer.addWidget(self.clock)
         self.clock.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        rows.addLayout(footer)
         self.panel.installEventFilter(board)
-        self.clock.installEventFilter(board)
-        self.tray.installEventFilter(board)
+        self.window_preview = WindowPreview(board)
+        self.preview_button = None
+        self.preview_timer = QTimer(self, interval=350, singleShot=True)
+        self.preview_timer.timeout.connect(self.show_window_preview)
         self.tray_process = QProcess(board)
         self.tray_process.finished.connect(self.tray_finished)
         self.process = QProcess(board)
@@ -661,6 +745,8 @@ class DesktopUI(QObject):
             "nav_size": self.nav_size, "nav_on_top": self.nav_on_top,
             "switcher_position": self.switcher_position, "switcher_locked": self.switcher_locked,
             "switcher_on_top": self.switcher_on_top,
+            "status_position": self.status_position, "status_locked": self.status_locked,
+            "status_on_top": self.status_on_top,
         }, indent=2), encoding="utf-8")
         temp.replace(self.config)
         source = self.board.source or self.board
@@ -672,9 +758,11 @@ class DesktopUI(QObject):
                 desktop.launcher_position = self.launcher_position
                 for name in ("quick_locked", "quick_grid", "quick_labels", "quick_size",
                              "nav_background", "nav_icon_color", "nav_transparency", "nav_size", "nav_on_top",
-                             "switcher_position", "switcher_locked", "switcher_on_top"):
+                             "switcher_position", "switcher_locked", "switcher_on_top",
+                             "status_position", "status_locked", "status_on_top"):
                     setattr(desktop, name, getattr(self, name))
                 desktop.switcher_grip.update_lock()
+                desktop.status_grip.update_lock()
                 desktop.place()
                 desktop.sync_quick()
                 if desktop.section not in desktop.tile_names:
@@ -704,104 +792,131 @@ class DesktopUI(QObject):
             QListWidget::item:selected {{ background: {color}; color: #080c12; }}
         """
         self.panel.setStyleSheet(style)
+        self.status_panel.setStyleSheet(style)
         self.popup.setStyleSheet(style)
         self.tray.setIcon(self.status_icon("tray"))
         self.sync_quick()
         self.update_launcher()
 
+    def make_panel(self, kind):
+        panel = QFrame(self.board)
+        panel.setObjectName("desktopPanel")
+        panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        panel.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        panel.customContextMenuRequested.connect(lambda point: self.panel_menu(kind, point))
+        return panel
+
+    def panel_for(self, kind):
+        return self.panel if kind == "switcher" else self.status_panel
+
+    def panel_label(self, kind):
+        return "Window switcher" if kind == "switcher" else "Status panel"
+
+    def panel_owner(self):
+        return self.board.source.desktop if self.board.source is not None else self
+
     def place(self):
         width, height = self.board.manifest["canvas"]
         scale = min(self.board.width() / width, self.board.height() / height)
         panel_width = min(self.board.width() - 10, max(235, round(width * .177 * scale)))
-        panel_height = max(78, round(height * .10 * scale))
-        self.panel.resize(panel_width, panel_height)
-        if self.board.source is None and (self.switcher_position or self.switcher_on_top):
-            if not self.switcher_grip.dragging:
-                self.restore_switcher()
-        else:
-            if self.panel.isWindow():
-                self.panel.setParent(self.board, Qt.WindowType.Widget)
-                self.set_switcher_background(False)
-                self.panel.show()
-            self.panel.move(self.board.width() - panel_width - 5, self.board.height() - panel_height - 5)
-        self.panel.raise_()
+        status_height = max(38, self.status_panel.sizeHint().height())
+        switcher_height = max(36, self.panel.sizeHint().height())
         self.position_popup()
         if self.popup.isVisible():
             self.popup.raise_()
-        self.panel.raise_()
+        self.place_panel("status", panel_width, status_height, 5, self.status_grip)
+        self.place_panel("switcher", panel_width, switcher_height, status_height + 7, self.switcher_grip)
         self.render_tabs()
         self.position_quick()
 
-    def set_switcher_background(self, floating):
-        self.panel.setProperty("floating", floating)
-        self.panel.style().unpolish(self.panel)
-        self.panel.style().polish(self.panel)
+    def place_panel(self, kind, width, height, bottom, grip):
+        panel = self.panel_for(kind)
+        panel.resize(width, height)
+        if self.board.source is None and (getattr(self, kind + "_position") or getattr(self, kind + "_on_top")):
+            if not grip.dragging:
+                self.restore_panel(kind)
+        else:
+            if panel.isWindow():
+                panel.setParent(self.board, Qt.WindowType.Widget)
+                self.set_panel_background(panel, False)
+                panel.show()
+            panel.move(self.board.width() - width - 5, self.board.height() - height - bottom)
+        panel.raise_()
 
-    def float_switcher(self, point):
+    def set_panel_background(self, panel, floating):
+        panel.setProperty("floating", floating)
+        panel.style().unpolish(panel)
+        panel.style().polish(panel)
+
+    def float_panel(self, kind, point):
+        panel = self.panel_for(kind)
+        on_top = getattr(self, kind + "_on_top")
         flags = Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
-        if self.switcher_on_top:
+        if on_top:
             flags |= Qt.WindowType.WindowStaysOnTopHint
-        already_on_top = bool(self.panel.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
-        if not self.panel.isWindow() or already_on_top != self.switcher_on_top:
-            self.panel.setWindowFlags(flags)
-            self.panel.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-            self.set_switcher_background(True)
-        self.panel.move(point)
-        self.panel.show()
+        already_on_top = bool(panel.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+        if not panel.isWindow() or already_on_top != on_top:
+            panel.setWindowFlags(flags)
+            panel.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            self.set_panel_background(panel, True)
+        panel.move(point)
+        panel.show()
 
-    def restore_switcher(self):
+    def restore_panel(self, kind):
+        panel = self.panel_for(kind)
         screen = self.board.screen() or QApplication.primaryScreen()
-        if self.switcher_position:
-            name, x, y = self.switcher_position
+        position = getattr(self, kind + "_position")
+        if position:
+            name, x, y = position
             screen = next((item for item in QApplication.screens() if item.name() == name), screen)
         else:
             x, y = 1., 1.
         area = screen.availableGeometry()
-        width = max(0, area.width() - self.panel.width())
-        height = max(0, area.height() - self.panel.height())
-        self.float_switcher(area.topLeft() + QPoint(round(x * width), round(y * height)))
+        width = max(0, area.width() - panel.width())
+        height = max(0, area.height() - panel.height())
+        bottom_gap = self.status_panel.height() + 7 if kind == "switcher" and not position else 0
+        self.float_panel(kind, area.topLeft() + QPoint(round(x * width), max(0, round(y * height) - bottom_gap)))
 
-    def save_switcher_position(self):
-        screen = QApplication.screenAt(self.panel.frameGeometry().center()) or self.board.screen()
+    def save_panel_position(self, kind):
+        panel = self.panel_for(kind)
+        screen = QApplication.screenAt(panel.frameGeometry().center()) or self.board.screen()
         area = screen.availableGeometry()
-        width = max(0, area.width() - self.panel.width())
-        height = max(0, area.height() - self.panel.height())
-        x = min(width, max(0, self.panel.x() - area.x()))
-        y = min(height, max(0, self.panel.y() - area.y()))
-        self.switcher_position = [screen.name(), x / max(1, width), y / max(1, height)]
-        self.restore_switcher()
+        width = max(0, area.width() - panel.width())
+        height = max(0, area.height() - panel.height())
+        x = min(width, max(0, panel.x() - area.x()))
+        y = min(height, max(0, panel.y() - area.y()))
+        setattr(self, kind + "_position", [screen.name(), x / max(1, width), y / max(1, height)])
+        self.restore_panel(kind)
         self.save()
 
-    def set_switcher_options(self, *, locked=None, on_top=None):
-        owner = self.board.source.desktop if self.board.source is not None else self
-        if owner is not self:
-            owner.set_switcher_options(locked=locked, on_top=on_top)
-            return
+    def set_panel_options(self, kind, *, locked=None, on_top=None):
+        owner = self.panel_owner()
         if locked is not None:
-            self.switcher_locked = locked
+            setattr(owner, kind + "_locked", locked)
         if on_top is not None:
-            self.switcher_on_top = on_top
-        self.switcher_grip.update_lock()
-        self.place()
-        self.save()
+            setattr(owner, kind + "_on_top", on_top)
+        (owner.switcher_grip if kind == "switcher" else owner.status_grip).update_lock()
+        owner.place()
+        owner.save()
 
-    def dock_switcher(self):
-        owner = self.board.source.desktop if self.board.source is not None else self
-        owner.switcher_position = None
-        owner.set_switcher_options(on_top=False)
+    def dock_panel(self, kind):
+        setattr(self.panel_owner(), kind + "_position", None)
+        self.set_panel_options(kind, on_top=False)
 
-    def switcher_menu(self, point):
-        menu = QMenu(self.panel)
-        locked = menu.addAction("Lock window switcher")
+    def panel_menu(self, kind, point):
+        panel = self.panel_for(kind)
+        label = self.panel_label(kind).lower()
+        menu = QMenu(panel)
+        locked = menu.addAction(f"Lock {label}")
         locked.setCheckable(True)
-        locked.setChecked(self.switcher_locked)
-        locked.toggled.connect(lambda value: self.set_switcher_options(locked=value))
-        on_top = menu.addAction("Keep window switcher on top")
+        locked.setChecked(getattr(self, kind + "_locked"))
+        locked.toggled.connect(lambda value: self.set_panel_options(kind, locked=value))
+        on_top = menu.addAction(f"Keep {label} on top")
         on_top.setCheckable(True)
-        on_top.setChecked(self.switcher_on_top)
-        on_top.toggled.connect(lambda value: self.set_switcher_options(on_top=value))
-        menu.addAction("Dock window switcher on Evo", self.dock_switcher)
-        menu.exec(self.panel.mapToGlobal(point))
+        on_top.setChecked(getattr(self, kind + "_on_top"))
+        on_top.toggled.connect(lambda value: self.set_panel_options(kind, on_top=value))
+        menu.addAction(f"Dock {label} on Evo", lambda: self.dock_panel(kind))
+        menu.exec(panel.mapToGlobal(point))
 
     def set_nav_layout(self, *, size=None, on_top=None):
         if size is not None:
@@ -828,6 +943,7 @@ class DesktopUI(QObject):
             self.update_launcher()
 
     def render_tabs(self):
+        self.hide_window_preview()
         while self.tabs.count():
             widget = self.tabs.takeAt(0).widget()
             if widget is not None:
@@ -842,20 +958,35 @@ class DesktopUI(QObject):
             self.tab_button("‹", "Scroll left", lambda: self.scroll(-1))
         for handle, title in self.windows[self.offset:self.offset + capacity]:
             self.tab_button("", title, lambda checked=False, hwnd=handle: self.activate(hwnd),
-                            self.window_icon(handle))
+                            self.window_icon(handle), handle=handle)
         if overflow:
             self.tab_button("›", "Scroll right", lambda: self.scroll(1))
         self.tabs.addStretch(1)
 
-    def tab_button(self, text, tooltip, action, icon=None):
+    def tab_button(self, text, tooltip, action, icon=None, *, handle=None):
         button = QToolButton(text=text)
-        button.setToolTip(tooltip)
+        if handle is None:
+            button.setToolTip(tooltip)
+        else:
+            button.setAccessibleName(tooltip)
+            button.setProperty("preview_handle", handle)
         if icon:
             button.setText("")
             button.setIcon(icon)
         button.clicked.connect(action)
         button.installEventFilter(self.board)
         self.tabs.addWidget(button)
+
+    def hide_window_preview(self):
+        self.preview_timer.stop()
+        self.preview_button = None
+        self.window_preview.close_preview()
+
+    def show_window_preview(self):
+        button = self.preview_button
+        if button is not None and button.isVisible():
+            self.window_preview.show_window(button, button.property("preview_handle"),
+                                            button.accessibleName(), self.accent)
 
     def scroll(self, direction):
         self.offset += direction
@@ -1019,6 +1150,14 @@ class DesktopUI(QObject):
                           self.tray, self.tray.rect(), 5000)
 
     def eventFilter(self, watched, event):
+        if isinstance(watched, QToolButton) and self.panel.isAncestorOf(watched):
+            if event.type() == QEvent.Type.Enter and watched.property("preview_handle") is not None:
+                self.hide_window_preview()
+                self.preview_button = watched
+                self.preview_timer.start()
+            elif watched is self.preview_button and event.type() in (
+                    QEvent.Type.Leave, QEvent.Type.Hide, QEvent.Type.MouseButtonPress):
+                self.hide_window_preview()
         if (event.type() == QEvent.Type.MouseButtonPress
                 and event.button() == Qt.MouseButton.LeftButton
                 and self.drawer.isVisible() and isinstance(watched, QWidget)

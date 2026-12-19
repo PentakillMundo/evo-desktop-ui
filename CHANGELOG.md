@@ -2,7 +2,8 @@
 
 ## Unreleased
 
-- Drag the window switcher and status panel between monitors, lock its position, or keep it above other windows.
+- Move, dock, lock, or keep the window switcher and status panel on top independently.
+- Hover a window tile to see the full title and a live Windows thumbnail when available.
 - Adjust Nav Bar size and set it to stay on top independently of the window switcher.
 
 ## 1.0.0

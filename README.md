@@ -33,7 +33,7 @@ Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch 
 | Nav Bar | Create, rename, remove, restore, and drag to reorder sections. Place the bar above or below the CPU or at any screen edge. Adjust the bar’s size, tile background, transparency, and icon color. Optionally keep the Nav Bar above other windows. |
 | App launcher | Browse and search Windows Start apps, keep favorites at the top, and add apps to sections or pin them as direct tiles. Launch with one click or Enter. App menus offer uninstall for uniquely matched registered uninstallers and a link to Windows Installed Apps. |
 | Quick launch | Put app shortcuts anywhere on the board. Use free placement or grid snapping, lock positions, show or hide names, choose a 16–96 px icon size, and replace a shortcut’s Windows icon with a custom ICO. |
-| Window switching | Click a running window’s icon in the bottom-right display to restore or switch to it. Hover for its title, and use the arrows or mouse wheel when the strip fills. Drag the grip to place the switcher on any monitor, then optionally lock it or keep it on top. |
+| Window switching | Click a running window’s icon in the bottom-right display to restore or switch to it. Hover for its full title and a live thumbnail when Windows provides one. Use the arrows or mouse wheel when the strip fills. Drag the grip to place the switcher on any monitor, then optionally lock it or keep it on top. |
 | System status | View time, date, mute and volume status, and network connection status. Open Windows sound and network settings from their icons. The up arrow requests the native Windows notification overflow. |
 | Desktop controls | Click Evo to reveal Power and Settings. Power offers supported actions such as lock, sleep, shut down, restart, and sign out, plus a shortcut to Windows Update. |
 | Multi-monitor | Use the primary display, a specific monitor, or all connected displays. Choose borderless fullscreen or windowed mode. If a selected monitor is unavailable, Evo opens a recovery window on the primary display. |
@@ -52,7 +52,7 @@ Click the CPU character and select **Settings**. Use **Desktop** for Nav Bar and
 
 ### Keep window switching within reach
 
-Drag the dotted grip on the bottom-right status panel to float it anywhere on a connected monitor. Evo saves the position after you drop it. Right-click the panel or open **Settings → Desktop** to lock it, keep it on top, or dock it back on the board. The panel includes the clock and system indicators. The Nav Bar has separate size and always-on-top settings.
+Drag the dotted grip on either the window switcher or the clock and status panel to float it anywhere on a connected monitor. Evo saves each position independently. Right-click either panel or open **Settings → Desktop** to lock it, keep it on top, or dock it back on the board. Hover a window icon for its full title and a Windows thumbnail. The title still appears when a thumbnail is unavailable. The Nav Bar has separate size and always-on-top settings.
 
 ### Optional audio helper
 
