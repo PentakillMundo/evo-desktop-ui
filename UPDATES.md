@@ -1,4 +1,15 @@
-# Changelog
+# Evo Updates
+
+This file records what changed in Evo Desktop UI, how to use new features, and any steps needed when upgrading.
+
+For each user-facing change, add an entry under **Unreleased** in the same commit. Include what changed, where to find it in Evo, and any relevant upgrade steps or known limitations. When publishing a release, move those entries under its version and open a fresh **Unreleased** section.
+
+## Unreleased
+
+### Documentation
+
+- Added a dedicated **Update history** link near the top of the README. This file now separates changes in progress from published releases and keeps the notes for every version in one place.
+
 
 ## 1.1.0
 
