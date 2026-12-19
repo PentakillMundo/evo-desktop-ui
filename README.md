@@ -4,6 +4,14 @@ Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch 
 
 **Version 1.0.0** is the first release of Evo as a desktop UI.
 
+## Screenshots
+
+![Evo Desktop UI with its motherboard, bottom Nav Bar, and quick-launch icons](assets/desktop-ui.png)
+
+| Favorites browser | Desktop settings |
+| --- | --- |
+| ![Favorites open in the CPU browser](assets/desktop-favorites.png) | ![Desktop settings for the Nav Bar and quick-launch icons](assets/desktop-settings.png) |
+
 ## What Evo can do
 
 | Feature | What you can customize |
@@ -37,9 +45,5 @@ The desktop and launcher work with the Python/PySide6 runtime. For audio-reactiv
 Evo began as [Evo Desktop AI Visualizer](https://github.com/PentakillMundo/evo-desktop-ai-visualizer), a second-screen motherboard display for ChatGPT Desktop. It grew from reactive lights and silent-work tracers into customizable characters, idle animations, app-driven effects, and music visualization. The desktop controls came next. The app launcher, Nav Bar, quick-launch shortcuts, window switcher, and system controls turned the motherboard into an interactive Windows desktop.
 
 This repository starts a new version history at **1.0.0** for the desktop UI. The earlier visualizer remains the place to see where it started.
-
-| Original idle animation | Original silent-work effect | Original voice visualization |
-| --- | --- | --- |
-| ![Idle Evo character](assets/idle.gif) | ![Silent-work tracers](assets/silent-work.gif) | ![Voice-reactive Evo](assets/voice-chat.gif) |
 
 [Watch the original Evo Desktop AI Visualizer demo](https://youtu.be/zhvwaN5qHK4)
