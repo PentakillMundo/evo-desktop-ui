@@ -61,3 +61,10 @@ Evo began as [Evo Desktop AI Visualizer](https://github.com/PentakillMundo/evo-d
 This repository starts a new version history at **1.0.0** for the desktop UI. The earlier visualizer remains the place to see where it started.
 
 [Watch the original Evo Desktop AI Visualizer demo](https://youtu.be/zhvwaN5qHK4)
+
+## Upcoming Updates
+
+- Refine Evo’s interface, give each power action its own button, and refresh Settings while keeping it easy to navigate.
+- Improve how Evo opens the Windows system tray’s hidden icons flyout.
+- Add demo videos showing Evo in action, highlighting key features, and explaining how to customize your desktop.
+- Add **Update Evo** to Settings so you can check for new GitHub releases, install an update, and restart Evo without manually replacing files.
