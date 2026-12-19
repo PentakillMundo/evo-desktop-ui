@@ -310,6 +310,50 @@ class QuickLaunchButton(QToolButton):
         menu.exec(event.globalPos())
 
 
+class SwitcherGrip(QLabel):
+    def __init__(self, desktop):
+        super().__init__("⠿")
+        self.desktop = desktop
+        self.offset = None
+        self.dragging = False
+        self.update_lock()
+
+    def update_lock(self):
+        locked = self.desktop.switcher_locked
+        self.setCursor(Qt.CursorShape.ArrowCursor if locked else Qt.CursorShape.SizeAllCursor)
+        self.setToolTip("Window switcher is locked" if locked else "Drag the window switcher")
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and not self.desktop.switcher_locked:
+            self.origin = event.globalPosition().toPoint()
+            self.offset = self.origin - self.desktop.panel.mapToGlobal(QPoint())
+            event.accept()
+
+    def mouseMoveEvent(self, event):
+        if self.offset is None or self.desktop.switcher_locked:
+            return
+        point = event.globalPosition().toPoint()
+        if not self.dragging and (point - self.origin).manhattanLength() < QApplication.startDragDistance():
+            return
+        source = self.desktop.board.source
+        owner = source.desktop if source is not None else self.desktop
+        if not self.dragging:
+            self.dragging = True
+            owner.float_switcher(point - self.offset)
+            self.grabMouse()
+        owner.panel.move(point - self.offset)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        self.offset = None
+        if self.dragging:
+            self.dragging = False
+            self.releaseMouse()
+            source = self.desktop.board.source
+            (source.desktop if source is not None else self.desktop).save_switcher_position()
+
+
 class TileLauncher(QWidget):
     def __init__(self, desktop):
         super().__init__(desktop.board)
@@ -337,7 +381,8 @@ class TileLauncher(QWidget):
         center, inside, _ = self.geometry_for_board()
         names = self.desktop.tile_names
         position = self.desktop.launcher_position
-        size = max(27, min(58, round(inside * .26)))
+        base_size = max(27, min(58, round(inside * .26)))
+        size = max(20, round(base_size * self.desktop.nav_size / 100))
         gap = max(3, round(size * .09))
         pitch = size + gap
         vertical = position in ("left", "right")
@@ -422,7 +467,7 @@ class TileLauncher(QWidget):
         y = round(tile.top()) - self.hover_label.height() - 6
         if y < 0:
             y = round(tile.bottom()) + 6
-        self.hover_label.move(x, y)
+        self.hover_label.move(self.desktop.board.mapToGlobal(QPoint(x, y)) if self.isWindow() else QPoint(x, y))
         self.hover_label.show()
         self.hover_label.raise_()
 
@@ -509,6 +554,11 @@ class DesktopUI(QObject):
         self.launcher_position = saved.get("launcher_position", "above_cpu")
         if self.launcher_position not in LAUNCHER_POSITIONS:
             self.launcher_position = "above_cpu"
+        self.nav_size = max(65, min(140, int(saved.get("nav_size", 100))))
+        self.nav_on_top = saved.get("nav_on_top", False)
+        self.switcher_position = saved.get("switcher_position")
+        self.switcher_locked = saved.get("switcher_locked", False)
+        self.switcher_on_top = saved.get("switcher_on_top", False)
         self.replace_taskbar = saved.get("replace_taskbar", False)
         self.apps = {}
         self.app_names = saved.get("app_names", {})
@@ -549,6 +599,9 @@ class DesktopUI(QObject):
 
         self.panel = QFrame(board)
         self.panel.setObjectName("desktopPanel")
+        self.panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        self.panel.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.panel.customContextMenuRequested.connect(self.switcher_menu)
         rows = QVBoxLayout(self.panel)
         rows.setContentsMargins(17, 9, 17, 10)
         rows.setSpacing(2)
@@ -559,6 +612,8 @@ class DesktopUI(QObject):
         footer = QHBoxLayout()
         self.clock = QLabel()
         footer.setSpacing(3)
+        self.switcher_grip = SwitcherGrip(self)
+        footer.addWidget(self.switcher_grip)
         footer.addStretch()
         self.audio = QToolButton()
         self.audio.clicked.connect(lambda: os.startfile("ms-settings:sound"))
@@ -603,6 +658,9 @@ class DesktopUI(QObject):
             "nav_background": self.nav_background, "nav_icon_color": self.nav_icon_color,
             "nav_transparency": self.nav_transparency,
             "replace_taskbar": owner.replace_taskbar,
+            "nav_size": self.nav_size, "nav_on_top": self.nav_on_top,
+            "switcher_position": self.switcher_position, "switcher_locked": self.switcher_locked,
+            "switcher_on_top": self.switcher_on_top,
         }, indent=2), encoding="utf-8")
         temp.replace(self.config)
         source = self.board.source or self.board
@@ -612,10 +670,12 @@ class DesktopUI(QObject):
                 for name in ("sections", "favorites", "tile_names", "direct_shortcuts", "app_names", "quick_launch"):
                     setattr(desktop, name, getattr(self, name).copy())
                 desktop.launcher_position = self.launcher_position
-                desktop.position_popup()
                 for name in ("quick_locked", "quick_grid", "quick_labels", "quick_size",
-                             "nav_background", "nav_icon_color", "nav_transparency"):
+                             "nav_background", "nav_icon_color", "nav_transparency", "nav_size", "nav_on_top",
+                             "switcher_position", "switcher_locked", "switcher_on_top"):
                     setattr(desktop, name, getattr(self, name))
+                desktop.switcher_grip.update_lock()
+                desktop.place()
                 desktop.sync_quick()
                 if desktop.section not in desktop.tile_names:
                     desktop.close_overlays()
@@ -633,6 +693,7 @@ class DesktopUI(QObject):
         color = self.accent.name()
         style = f"""
             QListWidget, QLineEdit {{ background: transparent; color: #f1f4ff; border: 0; }}
+            QFrame#desktopPanel[floating="true"] {{ background: #0c1018; border: 1px solid {color}; border-radius: 6px; }}
             QFrame#desktopPanel QLabel {{ font-family: "Cascadia Mono", Consolas; color: {color}; }}
             QLabel {{ color: #e6ebfa; }}
             QPushButton, QToolButton {{ background: rgba(13, 17, 22, 225); color: #eff3ff;
@@ -653,8 +714,16 @@ class DesktopUI(QObject):
         scale = min(self.board.width() / width, self.board.height() / height)
         panel_width = min(self.board.width() - 10, max(235, round(width * .177 * scale)))
         panel_height = max(78, round(height * .10 * scale))
-        self.panel.setGeometry(self.board.width() - panel_width - 5,
-                               self.board.height() - panel_height - 5, panel_width, panel_height)
+        self.panel.resize(panel_width, panel_height)
+        if self.board.source is None and (self.switcher_position or self.switcher_on_top):
+            if not self.switcher_grip.dragging:
+                self.restore_switcher()
+        else:
+            if self.panel.isWindow():
+                self.panel.setParent(self.board, Qt.WindowType.Widget)
+                self.set_switcher_background(False)
+                self.panel.show()
+            self.panel.move(self.board.width() - panel_width - 5, self.board.height() - panel_height - 5)
         self.panel.raise_()
         self.position_popup()
         if self.popup.isVisible():
@@ -662,6 +731,85 @@ class DesktopUI(QObject):
         self.panel.raise_()
         self.render_tabs()
         self.position_quick()
+
+    def set_switcher_background(self, floating):
+        self.panel.setProperty("floating", floating)
+        self.panel.style().unpolish(self.panel)
+        self.panel.style().polish(self.panel)
+
+    def float_switcher(self, point):
+        flags = Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+        if self.switcher_on_top:
+            flags |= Qt.WindowType.WindowStaysOnTopHint
+        already_on_top = bool(self.panel.windowFlags() & Qt.WindowType.WindowStaysOnTopHint)
+        if not self.panel.isWindow() or already_on_top != self.switcher_on_top:
+            self.panel.setWindowFlags(flags)
+            self.panel.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+            self.set_switcher_background(True)
+        self.panel.move(point)
+        self.panel.show()
+
+    def restore_switcher(self):
+        screen = self.board.screen() or QApplication.primaryScreen()
+        if self.switcher_position:
+            name, x, y = self.switcher_position
+            screen = next((item for item in QApplication.screens() if item.name() == name), screen)
+        else:
+            x, y = 1., 1.
+        area = screen.availableGeometry()
+        width = max(0, area.width() - self.panel.width())
+        height = max(0, area.height() - self.panel.height())
+        self.float_switcher(area.topLeft() + QPoint(round(x * width), round(y * height)))
+
+    def save_switcher_position(self):
+        screen = QApplication.screenAt(self.panel.frameGeometry().center()) or self.board.screen()
+        area = screen.availableGeometry()
+        width = max(0, area.width() - self.panel.width())
+        height = max(0, area.height() - self.panel.height())
+        x = min(width, max(0, self.panel.x() - area.x()))
+        y = min(height, max(0, self.panel.y() - area.y()))
+        self.switcher_position = [screen.name(), x / max(1, width), y / max(1, height)]
+        self.restore_switcher()
+        self.save()
+
+    def set_switcher_options(self, *, locked=None, on_top=None):
+        owner = self.board.source.desktop if self.board.source is not None else self
+        if owner is not self:
+            owner.set_switcher_options(locked=locked, on_top=on_top)
+            return
+        if locked is not None:
+            self.switcher_locked = locked
+        if on_top is not None:
+            self.switcher_on_top = on_top
+        self.switcher_grip.update_lock()
+        self.place()
+        self.save()
+
+    def dock_switcher(self):
+        owner = self.board.source.desktop if self.board.source is not None else self
+        owner.switcher_position = None
+        owner.set_switcher_options(on_top=False)
+
+    def switcher_menu(self, point):
+        menu = QMenu(self.panel)
+        locked = menu.addAction("Lock window switcher")
+        locked.setCheckable(True)
+        locked.setChecked(self.switcher_locked)
+        locked.toggled.connect(lambda value: self.set_switcher_options(locked=value))
+        on_top = menu.addAction("Keep window switcher on top")
+        on_top.setCheckable(True)
+        on_top.setChecked(self.switcher_on_top)
+        on_top.toggled.connect(lambda value: self.set_switcher_options(on_top=value))
+        menu.addAction("Dock window switcher on Evo", self.dock_switcher)
+        menu.exec(self.panel.mapToGlobal(point))
+
+    def set_nav_layout(self, *, size=None, on_top=None):
+        if size is not None:
+            self.nav_size = size
+        if on_top is not None:
+            self.nav_on_top = on_top
+        self.position_popup()
+        self.save()
 
     def refresh(self):
         now = datetime.now()
@@ -923,7 +1071,18 @@ class DesktopUI(QObject):
             ])
 
     def position_popup(self):
-        self.popup.setGeometry(self.board.rect())
+        floating = self.nav_on_top
+        if self.launcher.isWindow() != floating:
+            self.launcher.hover_label.hide()
+            self.launcher.hover_label.setWindowFlags(
+                Qt.WindowType.ToolTip if floating else Qt.WindowType.Widget)
+            flags = (Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
+                     Qt.WindowType.WindowStaysOnTopHint) if floating else Qt.WindowType.Widget
+            self.launcher.setWindowFlags(flags)
+            self.launcher.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, floating)
+            self.launcher.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating, floating)
+        self.popup.setGeometry(self.board.geometry() if floating else self.board.rect())
+        self.popup.show()
         center, inside, _ = self.launcher.geometry_for_board()
         self.controls.adjustSize()
         control_y = round(center.y() + inside * .85)

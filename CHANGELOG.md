@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Drag the window switcher and status panel between monitors, lock its position, or keep it above other windows.
+- Adjust Nav Bar size and set it to stay on top independently of the window switcher.
+
 ## 1.0.0
 
 First release of Evo Desktop UI for Windows 11. The version history restarts here for the desktop project.
