@@ -6,11 +6,16 @@ Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch 
 
 ## Screenshots
 
-![Evo Desktop UI with its motherboard, bottom Nav Bar, and quick-launch icons](assets/desktop-ui.png)
+![Evo Desktop UI with quick-launch icons at the top left, a bottom Nav Bar, and a window switcher and status display at the bottom right](assets/desktop-ui.png)
 
-| Favorites browser | Desktop settings |
+| App navigation | System controls |
 | --- | --- |
-| ![Favorites open in the CPU browser](assets/desktop-favorites.png) | ![Desktop settings for the Nav Bar and quick-launch icons](assets/desktop-settings.png) |
+| **Favorites.** Open a section to browse shortcuts inside the CPU. ![Favorites open in the CPU](assets/desktop-favorites.png) | **Power.** Click the Evo character to reveal Power and Settings. ![Power options on the Evo board](assets/desktop-power.png) |
+| **App search.** Open All Programs and type an app name. ![All Programs filtered to Chrome](assets/desktop-app-search.png) | **Desktop settings.** Position the Nav Bar and adjust quick-launch labels, grid snapping, locking, and icon size. ![Desktop settings page](assets/desktop-settings.png) |
+
+**Appearance.** Set the Nav Bar’s background, icon color, and transparency.
+
+![Nav Bar appearance settings](assets/desktop-appearance.png)
 
 ## What Evo can do
 
