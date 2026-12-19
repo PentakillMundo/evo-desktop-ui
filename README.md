@@ -52,7 +52,7 @@ Click the CPU character and select **Settings**. Use **Desktop** for Nav Bar and
 
 ### Keep window switching within reach
 
-Drag the dotted grip on either the window switcher or the clock and status panel to float it anywhere on a connected monitor. Evo saves each position independently. Right-click either panel or open **Settings → Desktop** to lock it, keep it on top, or dock it back on the board. Hover a window icon for its full title and a Windows thumbnail. The title still appears when a thumbnail is unavailable. The Nav Bar has separate size and always-on-top settings.
+Drag the dotted grip on either the window switcher or the clock and status panel to float it anywhere on a connected monitor. Evo saves each position independently. Right-click either panel or open **Settings → Desktop** to lock it, keep it on top, or dock it back on the board. Hover a window icon for its full title and a Windows thumbnail. The title still appears when a thumbnail is unavailable. Each panel can also flip horizontally to suit its placement. In **Colors and brightness**, set each floating panel’s background color, transparency, and border color and width. The Nav Bar has separate size and always-on-top settings.
 
 ### Optional audio helper
 

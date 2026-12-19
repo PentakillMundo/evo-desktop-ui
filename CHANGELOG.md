@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Customize each floating panel’s color, transparency, and border. Flip either panel horizontally from Desktop settings.
+
 - Move, dock, lock, or keep the window switcher and status panel on top independently.
 - Hover a window tile to see the full title and a live Windows thumbnail when available.
 - Adjust Nav Bar size and set it to stay on top independently of the window switcher.

@@ -310,6 +310,28 @@ class QuickLaunchButton(QToolButton):
         menu.exec(event.globalPos())
 
 
+class DesktopPanel(QFrame):
+    def __init__(self, desktop, kind):
+        super().__init__(desktop.board)
+        self.desktop = desktop
+        self.kind = kind
+
+    def paintEvent(self, event):
+        if not self.isWindow():
+            return
+        appearance = self.desktop.panel_appearance[self.kind]
+        background = QColor(appearance["background"])
+        background.setAlpha(round(255 * (1 - appearance["transparency"] / 100)))
+        border = QColor(appearance["border"] or self.desktop.accent)
+        width = appearance["border_width"]
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setBrush(background)
+        painter.setPen(QPen(border, width) if width else Qt.PenStyle.NoPen)
+        inset = width / 2
+        painter.drawRoundedRect(QRectF(self.rect()).adjusted(inset, inset, -inset, -inset), 6, 6)
+
+
 class PanelGrip(QLabel):
     def __init__(self, desktop, kind):
         super().__init__("⠿")
@@ -642,6 +664,12 @@ class DesktopUI(QObject):
         self.status_position = saved.get("status_position")
         self.status_locked = saved.get("status_locked", False)
         self.status_on_top = saved.get("status_on_top", False)
+        saved_appearance = saved.get("panel_appearance", {})
+        self.panel_appearance = {
+            kind: {"background": "#0c1018", "transparency": 0, "border": "", "border_width": 0, "flipped": False,
+                   **saved_appearance.get(kind, {})}
+            for kind in ("switcher", "status")
+        }
         self.replace_taskbar = saved.get("replace_taskbar", False)
         self.apps = {}
         self.app_names = saved.get("app_names", {})
@@ -684,7 +712,7 @@ class DesktopUI(QObject):
         self.status_panel = self.make_panel("status")
         self.switcher_grip = PanelGrip(self, "switcher")
         self.status_grip = PanelGrip(self, "status")
-        switcher_row = QHBoxLayout(self.panel)
+        switcher_row = self.switcher_row = QHBoxLayout(self.panel)
         switcher_row.setContentsMargins(8, 4, 8, 4)
         switcher_row.setSpacing(4)
         switcher_row.addWidget(self.switcher_grip)
@@ -692,7 +720,7 @@ class DesktopUI(QObject):
         self.tabs.setSpacing(2)
         self.tabs.setDirection(QHBoxLayout.Direction.RightToLeft)
         switcher_row.addLayout(self.tabs, 1)
-        footer = QHBoxLayout(self.status_panel)
+        footer = self.status_row = QHBoxLayout(self.status_panel)
         footer.setContentsMargins(8, 4, 8, 4)
         self.clock = QLabel()
         footer.setSpacing(3)
@@ -746,7 +774,7 @@ class DesktopUI(QObject):
             "switcher_position": self.switcher_position, "switcher_locked": self.switcher_locked,
             "switcher_on_top": self.switcher_on_top,
             "status_position": self.status_position, "status_locked": self.status_locked,
-            "status_on_top": self.status_on_top,
+            "status_on_top": self.status_on_top, "panel_appearance": self.panel_appearance,
         }, indent=2), encoding="utf-8")
         temp.replace(self.config)
         source = self.board.source or self.board
@@ -761,6 +789,11 @@ class DesktopUI(QObject):
                              "switcher_position", "switcher_locked", "switcher_on_top",
                              "status_position", "status_locked", "status_on_top"):
                     setattr(desktop, name, getattr(self, name))
+                desktop.panel_appearance = {kind: colors.copy()
+                                            for kind, colors in self.panel_appearance.items()}
+                desktop.apply_panel_order()
+                desktop.panel.update()
+                desktop.status_panel.update()
                 desktop.switcher_grip.update_lock()
                 desktop.status_grip.update_lock()
                 desktop.place()
@@ -781,8 +814,7 @@ class DesktopUI(QObject):
         color = self.accent.name()
         style = f"""
             QListWidget, QLineEdit {{ background: transparent; color: #f1f4ff; border: 0; }}
-            QFrame#desktopPanel[floating="true"] {{ background: #0c1018; border: 1px solid {color}; border-radius: 6px; }}
-            QFrame#desktopPanel QLabel {{ font-family: "Cascadia Mono", Consolas; color: {color}; }}
+            #desktopPanel QLabel {{ font-family: "Cascadia Mono", Consolas; color: {color}; }}
             QLabel {{ color: #e6ebfa; }}
             QPushButton, QToolButton {{ background: rgba(13, 17, 22, 225); color: #eff3ff;
                 border: 1px solid #414754; border-radius: 2px; padding: 4px 8px; }}
@@ -791,17 +823,35 @@ class DesktopUI(QObject):
                 background: transparent; border: none; padding: 3px; }}
             QListWidget::item:selected {{ background: {color}; color: #080c12; }}
         """
+        self.apply_panel_order()
         self.panel.setStyleSheet(style)
         self.status_panel.setStyleSheet(style)
+        self.panel.update()
+        self.status_panel.update()
         self.popup.setStyleSheet(style)
         self.tray.setIcon(self.status_icon("tray"))
         self.sync_quick()
         self.update_launcher()
 
+    def apply_panel_order(self):
+        left = QHBoxLayout.Direction.LeftToRight
+        right = QHBoxLayout.Direction.RightToLeft
+        switcher_flipped = self.panel_appearance["switcher"]["flipped"]
+        self.switcher_row.setDirection(right if switcher_flipped else left)
+        self.tabs.setDirection(left if switcher_flipped else right)
+        self.status_row.setDirection(right if self.panel_appearance["status"]["flipped"] else left)
+
+    def set_panel_appearance(self, kind, **changes):
+        owner = self.panel_owner()
+        owner.panel_appearance[kind].update(changes)
+        owner.apply_panel_order()
+        owner.panel_for(kind).update()
+        owner.save()
+
     def make_panel(self, kind):
-        panel = QFrame(self.board)
+        panel = DesktopPanel(self, kind)
         panel.setObjectName("desktopPanel")
-        panel.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
+        panel.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         panel.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         panel.customContextMenuRequested.connect(lambda point: self.panel_menu(kind, point))
         return panel
@@ -838,15 +888,9 @@ class DesktopUI(QObject):
         else:
             if panel.isWindow():
                 panel.setParent(self.board, Qt.WindowType.Widget)
-                self.set_panel_background(panel, False)
                 panel.show()
             panel.move(self.board.width() - width - 5, self.board.height() - height - bottom)
         panel.raise_()
-
-    def set_panel_background(self, panel, floating):
-        panel.setProperty("floating", floating)
-        panel.style().unpolish(panel)
-        panel.style().polish(panel)
 
     def float_panel(self, kind, point):
         panel = self.panel_for(kind)
@@ -858,7 +902,6 @@ class DesktopUI(QObject):
         if not panel.isWindow() or already_on_top != on_top:
             panel.setWindowFlags(flags)
             panel.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-            self.set_panel_background(panel, True)
         panel.move(point)
         panel.show()
 

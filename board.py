@@ -2385,6 +2385,7 @@ class Settings(QDialog):
                 form.addRow(guide)
             if section == "Colors and brightness":
                 self.add_nav_colors(form)
+                self.add_panel_colors(form)
             scroll = QScrollArea()
             scroll.setWidgetResizable(True)
             scroll.setWidget(page)
@@ -2461,6 +2462,10 @@ class Settings(QDialog):
             locked.setChecked(getattr(desktop, kind + "_locked"))
             locked.toggled.connect(lambda value, panel=kind: desktop.set_panel_options(panel, locked=value))
             form.addRow(locked)
+            flip = QCheckBox(f"Flip {label.lower()} horizontally")
+            flip.setChecked(desktop.panel_appearance[kind]["flipped"])
+            flip.toggled.connect(lambda value, panel=kind: desktop.set_panel_appearance(panel, flipped=value))
+            form.addRow(flip)
             dock = QPushButton(f"Dock {label.lower()} on Evo")
             dock.clicked.connect(lambda checked=False, panel=kind, checkbox=on_top: (
                 desktop.dock_panel(panel), checkbox.setChecked(False)))
@@ -2513,6 +2518,53 @@ class Settings(QDialog):
         transparency.setValue(desktop.nav_transparency)
         transparency.valueChanged.connect(lambda value: desktop.set_nav_appearance(transparency=value))
         form.addRow("Nav Bar background transparency", transparency)
+
+    def add_panel_colors(self, form):
+        desktop = self.board.desktop
+
+        def color_button(kind, key, label):
+            value = desktop.panel_appearance[kind][key]
+            button = QPushButton(value or "Use Evo theme")
+
+            def choose():
+                initial = QColor(button.text()) if button.text().startswith("#") else desktop.accent
+                color = QColorDialog.getColor(initial, self, label)
+                if color.isValid():
+                    desktop.set_panel_appearance(kind, **{key: color.name()})
+                    button.setText(color.name())
+
+            button.clicked.connect(choose)
+            form.addRow(label, button)
+            if key == "border":
+                reset = QPushButton("Use Evo theme for border")
+
+                def use_theme():
+                    desktop.set_panel_appearance(kind, border="")
+                    button.setText("Use Evo theme")
+
+                reset.clicked.connect(use_theme)
+                form.addRow(reset)
+
+        for kind in ("switcher", "status"):
+            label = desktop.panel_label(kind)
+            form.addRow(QLabel(f"{label} appearance"))
+            color_button(kind, "background", "Background color")
+            transparency = QSpinBox()
+            transparency.setRange(0, 100)
+            transparency.setSuffix("%")
+            transparency.setValue(desktop.panel_appearance[kind]["transparency"])
+            transparency.valueChanged.connect(
+                lambda value, panel=kind: desktop.set_panel_appearance(panel, transparency=value))
+            form.addRow("Background transparency", transparency)
+            color_button(kind, "border", "Border color")
+            width = QSpinBox()
+            width.setRange(0, 8)
+            width.setSuffix(" px")
+            width.setSpecialValueText("No border")
+            width.setValue(desktop.panel_appearance[kind]["border_width"])
+            width.valueChanged.connect(
+                lambda value, panel=kind: desktop.set_panel_appearance(panel, border_width=value))
+            form.addRow("Border width", width)
 
     def update_theme(self, *_):
         name = self.fields["palette"].currentData()
