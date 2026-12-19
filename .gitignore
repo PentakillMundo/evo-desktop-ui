@@ -1,0 +1,10 @@
+# Local Python installs and caches
+.runtime/
+.venv/
+__pycache__/
+*.py[cod]
+
+# Local builds and editing backups
+*.obj
+*.exe
+*.bak

@@ -1,0 +1,45 @@
+# Evo Desktop UI for Windows 11
+
+Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch apps from a themed Nav Bar, place shortcuts on the board, and switch windows from Evo’s status display. Run it on your primary monitor, a secondary monitor, or every connected display.
+
+**Version 1.0.0** is the first release of Evo as a desktop UI.
+
+## What Evo can do
+
+| Feature | What you can customize |
+| --- | --- |
+| Nav Bar | Create, rename, remove, restore, and drag to reorder sections. Place the bar above or below the CPU or at any screen edge. Set tile background color, transparency, and icon color. |
+| App launcher | Browse and search Windows Start apps, keep favorites at the top, and add apps to sections or pin them as direct tiles. Launch with one click or Enter. App menus offer uninstall for uniquely matched registered uninstallers and a link to Windows Installed Apps. |
+| Quick launch | Put app shortcuts anywhere on the board. Use free placement or grid snapping, lock positions, show or hide names, choose a 16–96 px icon size, and replace a shortcut’s Windows icon with a custom ICO. |
+| Window switching | Click a running window’s icon in the bottom-right display to restore or switch to it. Hover for its title, and use the arrows or mouse wheel when the strip fills. |
+| System status | View time, date, mute and volume status, and network connection status. Open Windows sound and network settings from their icons. The up arrow requests the native Windows notification overflow. |
+| Desktop controls | Click Evo to reveal Power and Settings. Power offers supported actions such as lock, sleep, shut down, restart, and sign out, plus a shortcut to Windows Update. |
+| Multi-monitor | Use the primary display, a specific monitor, or all connected displays. Choose borderless fullscreen or windowed mode. If a selected monitor is unavailable, Evo opens a recovery window on the primary display. |
+| Taskbar replacement | Opt in under Settings → Desktop. Evo hides the Windows taskbar while it’s running and uses a separate helper to restore it when Evo exits. |
+| Reactive visualizer | Pick a CPU character and theme. Tune brightness, tracers, idle expressions, travel paths, and activity effects. Optional ChatGPT Desktop and Codex detection, saved-window rules, and a music visualizer drive the original motherboard animations. |
+
+Evo runs alongside Windows Explorer. The notification arrow uses Windows’ own tray UI and falls back to focusing the Windows notification area if direct activation is unavailable. Power actions that install pending Windows updates are handled through Windows Update.
+
+## Install
+
+1. Download or clone this repository into a permanent folder.
+2. Run `setup-board.cmd`. Setup installs the Python and PySide6 runtime when needed, checks that Evo can render, and creates an optional current-user startup shortcut. Run `setup-board.cmd -SkipStartup` to skip the shortcut.
+3. Run `start-board.cmd`. New setups open on the primary display. Use `start-board.cmd --windowed` for a windowed launch.
+
+Click the CPU character and select **Settings**. Use **Desktop** for Nav Bar and quick-launch controls, **Display** for monitor placement, and **Colors and brightness** for the board palette and Nav Bar appearance.
+
+### Optional audio helper
+
+The desktop and launcher work with the Python/PySide6 runtime. For audio-reactive effects from supported Windows processes, install Visual Studio Build Tools with **Desktop development with C++** and a Windows SDK. Open the **x64 Native Tools Command Prompt**, go to the project folder, and run `build-voice.cmd`. Relaunch Evo after `voice-probe.exe` is built.
+
+## How Evo started
+
+Evo began as [Evo Desktop AI Visualizer](https://github.com/PentakillMundo/evo-desktop-ai-visualizer), a second-screen motherboard display for ChatGPT Desktop. It grew from reactive lights and silent-work tracers into customizable characters, idle animations, app-driven effects, and music visualization. The desktop controls came next. The app launcher, Nav Bar, quick-launch shortcuts, window switcher, and system controls turned the motherboard into an interactive Windows desktop.
+
+This repository starts a new version history at **1.0.0** for the desktop UI. The earlier visualizer remains the place to see where it started.
+
+| Original idle animation | Original silent-work effect | Original voice visualization |
+| --- | --- | --- |
+| ![Idle Evo character](assets/idle.gif) | ![Silent-work tracers](assets/silent-work.gif) | ![Voice-reactive Evo](assets/voice-chat.gif) |
+
+[Watch the original Evo Desktop AI Visualizer demo](https://youtu.be/zhvwaN5qHK4)
