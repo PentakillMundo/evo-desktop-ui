@@ -1,12 +1,22 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- Customize each floating panel’s color, transparency, and border. Flip either panel horizontally from Desktop settings.
+### Movable desktop panels
 
-- Move, dock, lock, or keep the window switcher and status panel on top independently.
-- Hover a window tile to see the full title and a live Windows thumbnail when available.
-- Adjust Nav Bar size and set it to stay on top independently of the window switcher.
+- The window switcher and the clock and status panel now move independently. Drag either grip to a new position, including onto another monitor, then lock the panel or keep it above other windows. Evo remembers each panel's position.
+- Hover over a window tile to see the full title and a live Windows thumbnail when one is available.
+- Customize each floating panel's background color, transparency, and border. Borders are off by default, and you can set a width and color for each panel.
+- Flip either panel horizontally to reverse the window icon order or mirror the clock and status controls.
+
+### Nav Bar
+
+- Resize the Nav Bar from 65% to 140% and keep it on top independently of the window switcher.
+- Find panel placement and order controls under **Settings → Desktop**, and panel appearance under **Colors and brightness**.
+
+### Updating from 1.0.0
+
+Close Evo before replacing the application files, then launch it again. User preferences are stored separately under `%LOCALAPPDATA%\EvoVisualizer` and carry over. If you keep your installation in a Git checkout, pull the update in that checkout. For a ZIP installation, extract the new version into a permanent folder and run `setup-board.cmd` again to point the sign-in shortcut at it.
 
 ## 1.0.0
 

@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget,
 )
 
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.1.0"
 APP_NAME = "Evo Desktop UI"
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / "assets"

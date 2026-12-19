@@ -2,7 +2,7 @@
 
 Evo turns a reactive motherboard into an interactive Windows 11 desktop. Launch apps from a themed Nav Bar, place shortcuts on the board, and switch windows from Evo’s status display. Run it on your primary monitor, a secondary monitor, or every connected display.
 
-**Version 1.0.0** is the first release of Evo as a desktop UI.
+**Version 1.1.0** adds independently movable desktop panels, live window previews, and more Nav Bar controls. See the [changelog](CHANGELOG.md) for details.
 
 ## Screenshots
 
